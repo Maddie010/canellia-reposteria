@@ -1,0 +1,14 @@
+.agente-btn{position:fixed;right:18px;bottom:18px;z-index:60;width:56px;height:56px;border-radius:50%;border:0;background:#b3263e;color:#fff;font-size:26px;cursor:pointer;box-shadow:0 6px 18px rgba(59,36,24,.35)}
+.agente-btn:hover{background:#8f1d31}
+.agente{position:fixed;right:18px;bottom:84px;z-index:60;width:min(360px,calc(100vw - 24px));height:min(500px,calc(100dvh - 120px));display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(59,36,24,.35);overflow:hidden;font-size:14px}
+.agente-cab{background:#3b2418;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+.agente-cab small{display:block;color:#c9a24b;font-size:11px}
+.agente-cab button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+.agente-msgs{flex:1;overflow-y:auto;padding:12px;background:#faf3ef;display:flex;flex-direction:column;gap:8px}
+.agente-msg{max-width:85%;padding:8px 11px;border-radius:12px;line-height:1.35;white-space:pre-wrap}
+.agente-msg.bot{background:#fff;border:1px solid #ecd9d0;align-self:flex-start}
+.agente-msg.yo{background:#b3263e;color:#fff;align-self:flex-end}
+.agente-form{display:flex;gap:6px;padding:10px;border-top:1px solid #ecd9d0;background:#fff}
+.agente-form input{flex:1;min-width:0;padding:9px 10px;border:1px solid #d9c2b8;border-radius:10px;font:inherit}
+.agente-form button{border:0;background:#3b2418;color:#fff;border-radius:10px;padding:0 14px;cursor:pointer;font:inherit}
+.agente-form button:disabled{opacity:.5}

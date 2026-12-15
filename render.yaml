@@ -1,0 +1,30 @@
+# Despliegue gratuito en Render (Blueprint): https://render.com → New → Blueprint → elige tu repositorio.
+# La base de datos vive en Neon (PostgreSQL gratuito que NO caduca a los 30 días como el de Render).
+# Guía paso a paso: DESPLIEGUE.md
+services:
+  - type: web
+    name: canellia-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    envVars:
+      - { key: DATABASE_URL, sync: false }          # cadena de conexión de Neon (postgresql://…?sslmode=require)
+      - { key: DB_SSL, value: "true" }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: FRONTEND_URL, sync: false }          # URL del sitio estático, ej. https://canellia-web.onrender.com
+      - { key: BREVO_API_KEY, sync: false }         # clave API de Brevo (correo de recuperación)
+      - { key: BREVO_SENDER_EMAIL, sync: false }    # tu correo verificado en Brevo
+      - { key: ANTHROPIC_API_KEY, sync: false }     # opcional: agente inteligente
+
+  - type: web
+    name: canellia-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - { key: VITE_API_URL, sync: false }          # https://canellia-api.onrender.com/api
+    routes:
+      - { type: rewrite, source: /*, destination: /index.html }

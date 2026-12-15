@@ -1,0 +1,38 @@
+# Requerimiento 18 (Docker): construye las 3 imágenes y las publica en GitHub Container Registry (ghcr.io).
+# No necesita configuración: usa el GITHUB_TOKEN del propio repositorio.
+# Resultado:  ghcr.io/<usuario>/reposteria-backend | reposteria-frontend | reposteria-database
+name: Publicar imágenes Docker
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nombre: backend,  contexto: ./backend,  args: "" }
+          - { nombre: frontend, contexto: ./frontend, args: "VITE_API_URL=/api" }
+          - { nombre: database, contexto: ./database, args: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nombre de imagen en minúsculas
+        id: img
+        run: echo "ruta=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reposteria-${{ matrix.nombre }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.contexto }}
+          push: true
+          build-args: ${{ matrix.args }}
+          tags: |
+            ${{ steps.img.outputs.ruta }}:latest
+            ${{ steps.img.outputs.ruta }}:${{ github.sha }}

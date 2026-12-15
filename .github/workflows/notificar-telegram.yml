@@ -1,0 +1,41 @@
+# Requerimientos 16 y 17: cada vez que subes código a la rama main, envía a tu Telegram
+# la dirección de GitHub y la del sitio publicado, en el MISMO mensaje.
+#
+# Configuración (GitHub → tu repositorio → Settings → Secrets and variables → Actions):
+#   Pestaña "Secrets"   →  TELEGRAM_BOT_TOKEN   (te lo da @BotFather)
+#                          TELEGRAM_CHAT_ID     (tu id numérico, ver DESPLIEGUE.md)
+#   Pestaña "Variables" →  SITIO_URL            (ej. https://canellia-web.onrender.com)
+#                          API_URL              (ej. https://canellia-api.onrender.com)
+name: Avisar por Telegram
+on:
+  push: { branches: [main] }
+  workflow_dispatch:        # también puedes lanzarlo a mano desde la pestaña Actions
+permissions:
+  contents: read
+jobs:
+  telegram:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enviar mensaje
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_URL: ${{ github.server_url }}/${{ github.repository }}
+          SITIO_URL: ${{ vars.SITIO_URL }}
+          API_URL: ${{ vars.API_URL }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          AUTOR: ${{ github.actor }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::warning::Faltan los secrets TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID: no se envió el mensaje."
+            exit 0
+          fi
+          TEXTO="CANELLIA – Repostería"$'\n'"GitHub: ${GITHUB_URL}"
+          [ -n "$SITIO_URL" ] && TEXTO="${TEXTO}"$'\n'"Sitio: ${SITIO_URL}"
+          [ -n "$API_URL" ]   && TEXTO="${TEXTO}"$'\n'"API (Swagger): ${API_URL%/}/api/docs"
+          TEXTO="${TEXTO}"$'\n\n'"Último cambio por ${AUTOR}: $(printf '%s' "$COMMIT_MSG" | head -n 1)"
+          curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${TEXTO}" \
+            --data-urlencode "disable_web_page_preview=true" > /dev/null
+          echo "Mensaje enviado a Telegram."

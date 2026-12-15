@@ -1,0 +1,22 @@
+# Entrada HTTP al sistema con un nombre de dominio (en vez de un NodePort suelto).
+# Requiere un controlador Ingress. En minikube:  minikube addons enable ingress
+# Para abrirlo en el navegador agrega a C:\Windows\System32\drivers\etc\hosts (como administrador) la línea:
+#     127.0.0.1  canellia.local      (con "minikube tunnel" activo)   o   <minikube ip>  canellia.local
+# y entra a http://canellia.local   (en FRONTEND_URL de 01-config.yaml pon esa misma dirección).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: canellia
+  namespace: canellia
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: canellia.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 80 } }   # el nginx del frontend reenvía /api al backend

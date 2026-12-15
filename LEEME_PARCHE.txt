@@ -1,0 +1,15 @@
+PARCHE · CANELLIA (lo que faltaba: requerimientos 12, 16, 17, 18 y 19)
+
+1) Descomprime este zip ENCIMA de tu carpeta del proyecto (la que contiene backend, frontend, k8s, database...) y acepta reemplazar.
+2) Archivos nuevos o cambiados:
+     .github\workflows\notificar-telegram.yml   (nuevo)  aviso a Telegram con GitHub + sitio
+     .github\workflows\docker-publish.yml       (nuevo)  publica las imágenes Docker en GitHub
+     backend\src\auth\mail.service.ts           (cambia) correo real por API de Brevo, o SMTP
+     backend\.env.example                       (cambia) variables de correo
+     docker-compose.yml                         (cambia) healthchecks, restart y .env
+     .env.example                               (nuevo)  copia a ".env" para docker compose
+     render.yaml                                (cambia) ahora usa Neon para la base
+     k8s\01-config.yaml, 02-postgres.yaml, kustomization.yaml (cambian)  + 05-ingress.yaml, 06-hpa.yaml (nuevos)
+     DESPLIEGUE.md, EVIDENCIAS.md, k8s\LEEME_K8S.md (nuevos)  guías paso a paso
+3) En la carpeta backend ejecuta:  npm install   y comprueba con  npm run build
+4) Sigue DESPLIEGUE.md en orden. Al terminar, usa EVIDENCIAS.md para tus capturas.

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: canellia
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      enableServiceLinks: false          # evita que Kubernetes inyecte variables POSTGRES_* del propio Service
+      containers:
+        - name: postgres
+          image: reposteria-db:latest        # docker build -t reposteria-db:latest ./database
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: postgres }
+            - { name: POSTGRES_DB, value: canellia }
+            - { name: TZ, value: America/La_Paz }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: canellia-secret, key: DB_PASSWORD } }
+            # Subcarpeta dentro del volumen: evita el error por la carpeta lost+found de los discos nuevos
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec:
+              # -h 127.0.0.1 (TCP): durante la carga inicial el servidor temporal solo escucha por socket,
+              # así el pod no se marca Ready hasta que el script SQL terminó de cargarse.
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "canellia"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "canellia"]
+            initialDelaySeconds: 90
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - { name: datos, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata: { name: datos }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: canellia
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]

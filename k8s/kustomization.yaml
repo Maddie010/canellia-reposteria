@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 00-namespace.yaml
+  - 01-config.yaml
+  - 02-postgres.yaml
+  - 03-backend.yaml
+  - 04-frontend.yaml
+  - 05-ingress.yaml
+  - 06-hpa.yaml
+
+# Para usar las imágenes publicadas en GitHub (workflow "Publicar imágenes Docker") en vez de construirlas en tu PC,
+# descomenta esto y cambia TU_USUARIO (en minúsculas). El paquete debe ser público (GitHub → Packages → Visibilidad).
+# images:
+#   - { name: reposteria-db,       newName: ghcr.io/TU_USUARIO/reposteria-database, newTag: latest }
+#   - { name: reposteria-backend,  newName: ghcr.io/TU_USUARIO/reposteria-backend,  newTag: latest }
+#   - { name: reposteria-frontend, newName: ghcr.io/TU_USUARIO/reposteria-frontend, newTag: latest }
