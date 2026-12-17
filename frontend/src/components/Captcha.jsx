@@ -1,6 +1,6 @@
 import Ic from './Icons.jsx'
 
-// CAPTCHA generado y verificado por el servidor (GET /api/auth/captcha): la imagen llega como SVG en base64.
+// CAPTCHA generado y verificado por el servidor (GET /api/auth/captcha): muestra la imagen (data URL) que envíe el servidor, PNG o SVG.
 export default function Captcha({ cap, cargando, onRefresh }) {
   return (
     <div className="captcha">

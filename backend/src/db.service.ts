@@ -30,7 +30,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   constructor() {
     const ssl = process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined;
     this.pool = process.env.DATABASE_URL
-      ? new Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 10 })
+      ? new Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 10, connectionTimeoutMillis: 5000 })
       : new Pool({
           host: process.env.DB_HOST || 'localhost',
           port: Number(process.env.DB_PORT || 5432),
@@ -39,6 +39,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
           database: process.env.DB_NAME || 'canellia',
           ssl,
           max: 10,
+          connectionTimeoutMillis: 5000,
         });
     // Un error en una conexión inactiva no debe tumbar el proceso.
     this.pool.on('error', e => this.log.error(`Error en conexión inactiva: ${e.message}`));
@@ -46,16 +47,19 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     // Reintenta unos segundos: en Docker/Kubernetes la base puede tardar en arrancar.
-    for (let i = 1; i <= 15; i++) {
+    const max = Number(process.env.DB_REINTENTOS || 15);
+    for (let i = 1; i <= max; i++) {
       try {
         await this.pool.query('SELECT 1');
         this.log.log('Conectado a PostgreSQL');
         return;
       } catch (e: any) {
-        this.log.warn(`Esperando a PostgreSQL (${i}/15): ${e.message}`);
-        await new Promise(r => setTimeout(r, 2000));
+        this.log.warn(`Esperando a PostgreSQL (${i}/${max}): ${e.message || e.code}`);
+        if (i < max) await new Promise(r => setTimeout(r, 2000));
       }
     }
+    // Sin base de datos el backend no debe arrancar.
+    throw new Error('No se pudo conectar con PostgreSQL. Revisa DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME o DATABASE_URL.');
   }
 
   async query<T = any>(texto: string, params: any[] = []): Promise<T[]> {

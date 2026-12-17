@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export class PresentacionDto {
   @IsString({ message: 'Cada presentación necesita un nombre.' }) @MinLength(1) @MaxLength(80)
@@ -30,12 +30,7 @@ export class ProductoDto {
   @IsOptional() @IsString() @MaxLength(400)
   img?: string;
 
-  @IsInt({ message: 'El stock debe ser un número entero.' }) @Min(0, { message: 'El stock no puede ser negativo.' })
-  stock: number;
-
-  @IsOptional() @IsBoolean() destacado?: boolean;
-  @IsOptional() @IsBoolean() masVendido?: boolean;
-  @IsOptional() @IsBoolean() nuevo?: boolean;
+  // El catálogo no administra inventario, ventas ni promociones.
 }
 
 export class CategoriaDto {

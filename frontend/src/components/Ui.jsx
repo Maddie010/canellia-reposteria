@@ -40,6 +40,3 @@ export function Tabs({ tabs, valor, onChange }) {
 }
 export const Vacio = ({ texto, children }) => <div className="vacio"><p>{texto}</p>{children}</div>
 export const Stat = ({ t, v, sub, tono }) => <div className={'stat ' + (tono || '')}><span>{t}</span><strong>{v}</strong>{sub && <em>{sub}</em>}</div>
-export function Pasos({ actual, total }) {
-  return <div className="barra-pasos" aria-label={`Paso ${actual + 1} de ${total}`}>{Array.from({ length: total }, (_, i) => <i key={i} className={i <= actual ? 'on' : ''} />)}</div>
-}

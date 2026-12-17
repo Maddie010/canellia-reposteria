@@ -1,10 +1,10 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Auth, Sesion, Yo } from '../common/auth.decorator';
 import { fuerza, ipDe } from '../common/utils';
 import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
-import { CambiarPasswordDto, FuerzaDto, LoginDto, OlvidoDto, RegistroDto, ResetDto } from './auth.dto';
+import { CambiarPasswordDto, FuerzaDto, LoginDto, OlvidoDto, RegistroDto, ResetDto, PerfilDto, CodigoDto } from './auth.dto';
 
 @ApiTags('Autenticación')
 @Controller('auth')
@@ -52,16 +52,30 @@ export class AuthController {
     return this.auth.yo(s.sub);
   }
 
+  @Put('perfil')
+  @Auth()
+  @ApiOperation({ summary: 'El usuario con sesión edita sus propios datos' })
+  perfil(@Yo() s: Sesion, @Body() d: PerfilDto, @Req() req: any) {
+    return this.auth.editarPerfil(s.sub, d, ipDe(req), req.headers['user-agent']);
+  }
+
   @Post('olvido')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Olvidé mi contraseña: envía un enlace con token de un solo uso (vence en 30 min)' })
+  @ApiOperation({ summary: 'Olvidé mi contraseña: envía un código de 6 dígitos (vence en 10 min)' })
   olvido(@Body() d: OlvidoDto, @Req() req: any) {
     return this.auth.olvido(d.email, ipDe(req), req.headers['user-agent']);
   }
 
+  @Post('verificar-codigo')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Comprueba el código de recuperación' })
+  verificar(@Body() d: CodigoDto) {
+    return this.auth.verificarCodigo(d);
+  }
+
   @Post('reset')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Crea una nueva contraseña con el token recibido' })
+  @ApiOperation({ summary: 'Crea una nueva contraseña con el código recibido' })
   reset(@Body() d: ResetDto, @Req() req: any) {
     return this.auth.restablecer(d, ipDe(req), req.headers['user-agent']);
   }

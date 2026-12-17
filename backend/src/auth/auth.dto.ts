@@ -1,7 +1,7 @@
-import { IsBoolean, IsDateString, IsEmail, IsOptional, IsString, Length, MaxLength, MinLength } from 'class-validator';
+import { IsDateString, IsEmail, IsString, Length, MaxLength, MinLength, Matches } from 'class-validator';
 
 export class LoginDto {
-  @IsEmail({}, { message: 'Escribe un correo válido.' })
+  @IsEmail({}, { message: 'Escribe un correo válido.' }) @MaxLength(160)
   email: string;
 
   @IsString() @MinLength(1, { message: 'Escribe tu contraseña.' }) @MaxLength(100)
@@ -31,9 +31,6 @@ export class RegistroDto {
 
   @IsDateString({}, { message: 'Escribe una fecha de nacimiento válida (AAAA-MM-DD).' })
   fechaNacimiento: string;
-
-  @IsOptional() @IsBoolean()
-  esMadre?: boolean;
 }
 
 export class OlvidoDto {
@@ -41,10 +38,15 @@ export class OlvidoDto {
   email: string;
 }
 
-export class ResetDto {
-  @IsString() @Length(20, 200)
-  token: string;
+export class CodigoDto {
+  @IsEmail({}, { message: 'Escribe un correo válido.' }) @MaxLength(160)
+  email: string;
 
+  @IsString() @Matches(/^\d{6}$/, { message: 'El código tiene 6 dígitos.' })
+  codigo: string;
+}
+
+export class ResetDto extends CodigoDto {
   @IsString() @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres.' }) @MaxLength(100)
   password: string;
 }
@@ -60,4 +62,25 @@ export class CambiarPasswordDto {
 export class FuerzaDto {
   @IsString() @MaxLength(100)
   password: string;
+}
+
+export class PerfilDto {
+  @IsString() @MinLength(3, { message: 'Escribe tu nombre completo.' }) @MaxLength(120)
+  nombre: string;
+
+  @IsEmail({}, { message: 'Escribe un correo válido.' }) @MaxLength(160)
+  email: string;
+
+  @IsString() @MaxLength(20)
+  telefono: string;
+
+  @IsString() @MaxLength(10)
+  fechaNacimiento: string;
+
+  /** Contraseña actual: obligatoria para cambiar el correo o la contraseña */
+  @IsString() @MaxLength(100)
+  actual: string;
+
+  @IsString() @MaxLength(100)
+  nueva: string;
 }

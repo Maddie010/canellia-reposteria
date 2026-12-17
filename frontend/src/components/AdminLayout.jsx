@@ -4,21 +4,23 @@ import Ic from './Icons.jsx'
 import { Logo } from './Marca.jsx'
 import Tit from './Tit.jsx'
 import { useAuth } from '../lib/ctx.js'
+import Perfil from './Perfil.jsx'
 import { MODULOS } from '../lib/util.js'
 
 export function AdminGuard() {
-  const { user, esAdmin } = useAuth()
+  const { user, esAdmin, cargando } = useAuth()
   const loc = useLocation()
+  if (cargando) return <p className="muted" style={{ padding: 24 }}>Comprobando sesión…</p>
   if (!user) return <Navigate to="/login" state={{ from: loc.pathname, motivo: 'Ingresa con tu cuenta del panel administrativo.' }} replace />
   if (!esAdmin) return <Navigate to="/" replace />
   return <Outlet />
 }
-const PUBLICAS = [['/', 'Inicio'], ['/catalogo', 'Catálogo'], ['/personalizados', 'Pedidos personalizados'], ['/calendario', 'Calendario'], ['/mis-pedidos', 'Mis pedidos'], ['/nosotros', 'Nosotros'], ['/contacto', 'Contacto']]
 
 export default function AdminLayout() {
   const { user, puede, logout } = useAuth()
   const loc = useLocation()
   const [abierto, setAbierto] = useState(false)
+  const [perfil, setPerfil] = useState(false)
   const grupos = [...new Set(MODULOS.map(m => m.g))]
   const actual = MODULOS.find(m => (m.k === 'dashboard' ? loc.pathname === '/admin' : loc.pathname.startsWith('/admin/' + m.k)))
   return (
@@ -43,16 +45,14 @@ export default function AdminLayout() {
           <button className="icono adm-menu" onClick={() => setAbierto(v => !v)} aria-label="Abrir menú"><Ic n={abierto ? 'x' : 'menu'} /></button>
           <Tit nivel={1} n={actual?.i}>{actual?.t || 'Panel'}</Tit>
           <div className="adm-acc">
-            <details className="menu-vista"><summary className="btn btn-sec btn-mini">Vista de cliente <Ic n="chevd" s={14} /></summary>
-              <div>{PUBLICAS.map(([to, t]) => <Link key={to} to={to}>{t}</Link>)}</div>
-            </details>
             <Link className="btn btn-mini" to="/">Ver sitio</Link>
-            <span className="avatar" title={user.nombre}>{user.nombre[0]}</span>
+            <button type="button" className="avatar" title="Mi perfil" aria-label="Mi perfil" style={{ border: 0, cursor: 'pointer' }} onClick={() => setPerfil(true)}>{user.nombre[0]}</button>
           </div>
         </header>
         <main className="adm-cont"><Outlet /></main>
         <footer className="adm-pie">CANELLIA · Panel administrativo · EST&apos;D 1996</footer>
       </div>
+      {perfil && <Perfil onClose={() => setPerfil(false)} />}
     </div>
   )
 }

@@ -18,8 +18,10 @@ docker build -t reposteria-frontend:latest --build-arg VITE_API_URL=/api ./front
 ```
 (Alternativa: usar las imágenes que publica el workflow «Publicar imágenes Docker»; mira el bloque `images:` comentado en `kustomization.yaml`.)
 
-## 3 · Desplegar
+## 3 · Secretos y despliegue
+Copia `k8s/secreto.ejemplo.yaml` como `k8s/secreto.yaml` y complétalo. Si ya tenías el volumen de PostgreSQL, usa la misma `DB_PASSWORD` de antes (cambiar el Secret no cambia la contraseña de la base).
 ```powershell
+kubectl apply -f k8s/00-namespace.yaml -f k8s/secreto.yaml
 kubectl apply -k k8s/
 kubectl -n canellia get pods -w          # espera a que todos estén Running y 1/1 (la base tarda ~1 min)
 ```
@@ -50,4 +52,10 @@ El volumen de PostgreSQL sobrevive a que se borre el pod de la base: `kubectl -n
 ## 7 · Limpiar
 ```powershell
 kubectl delete -k k8s/ ; kubectl delete pvc -n canellia --all ; minikube stop
+```
+
+## 8 · Base que ya existía
+```powershell
+kubectl -n canellia cp database/migracion.sql postgres-0:/tmp/migracion.sql
+kubectl -n canellia exec postgres-0 -- psql -U postgres -d canellia -v ON_ERROR_STOP=1 -f /tmp/migracion.sql
 ```

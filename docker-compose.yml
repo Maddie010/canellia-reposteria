@@ -13,7 +13,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-canellia}
       POSTGRES_DB: canellia
       TZ: America/La_Paz
-    ports: ["5433:5432"]
+    ports: ["127.0.0.1:5433:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       # -h 127.0.0.1 fuerza conexión TCP: durante la carga inicial el servidor temporal solo escucha por socket,
@@ -35,16 +35,21 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-canellia}
       DB_NAME: canellia
       TZ: America/La_Paz
-      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-produccion}
+      JWT_SECRET: ${JWT_SECRET:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      MOSTRAR_CODIGO_PRUEBA: ${MOSTRAR_CODIGO_PRUEBA:-false}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      NODE_ENV: production
+      JWT_EXPIRA: ${JWT_EXPIRA:-8h}
+      RECUPERACION_MINUTOS: ${RECUPERACION_MINUTOS:-30}
     depends_on:
       db: { condition: service_healthy }
     ports: ["3000:3000"]

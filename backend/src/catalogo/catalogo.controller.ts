@@ -17,7 +17,7 @@ export class ProductosController {
   todos() { return this.s.productos(true); }
 
   @Get(':id') @ApiOperation({ summary: 'Detalle de un producto' })
-  uno(@Param('id') id: string) { return this.s.producto(id); }
+  uno(@Param('id') id: string) { return this.s.productoPublico(id); }
 
   @Post() @Auth('administrador') @ApiOperation({ summary: 'Crear producto' })
   crear(@Body() d: ProductoDto) { return this.s.crearProducto(d); }

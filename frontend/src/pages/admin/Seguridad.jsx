@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Stat, Tabs } from '../../components/Ui.jsx'
 import { useT } from '../../lib/db.js'
-import { api } from '../../lib/api.js'
+import { api, descargar, verPdf } from '../../lib/api.js'
 import { useUi } from '../../lib/ctx.js'
-import AuditoriaPanel from './Auditoria.jsx'
 import Tit from '../../components/Tit.jsx'
-import Configuracion from './Configuracion.jsx'
 
-const EVENTOS = ['ingreso', 'salida', 'intento fallido', 'bloqueo temporal', 'contraseña restablecida']
+const FILTROS = [['', 'Todos'], ['ingreso', 'Ingresos'], ['salida', 'Salidas']]
 const POR_PAGINA = 10
 
 // Log de accesos real: lo escribe el servidor (usuario, IP verdadera, navegador, fecha y hora) en PostgreSQL.
@@ -23,14 +21,17 @@ function RegistroAccesos() {
     const t = setTimeout(() => api('/logs?' + qs).then(r => { setDatos(r); setError('') }).catch(e => setError(e.message)), 250)
     return () => clearTimeout(t)
   }, [ev, q, d, pag])
+  const pdfAccesos = '/reportes/accesos/pdf?' + new URLSearchParams({ ...(ev && { evento: ev }), desde: d || '2000-01-01' })
   const paginas = Math.max(1, Math.ceil(datos.total / POR_PAGINA))
   const p = Math.min(pag, paginas)
   return (
     <div className="crud">
       <div className="crud-cab">
         <input value={q} onChange={e => { setQ(e.target.value); setPag(1) }} placeholder="Filtrar por usuario…" aria-label="Usuario" />
-        <select value={ev} onChange={e => { setEv(e.target.value); setPag(1) }} aria-label="Evento"><option value="">Evento: todos</option>{EVENTOS.map(x => <option key={x}>{x}</option>)}</select>
+        <div className="seg">{FILTROS.map(([v, t]) => <button type="button" key={t} className={ev === v ? 'on' : ''} onClick={() => { setEv(v); setPag(1) }}>{t}</button>)}</div>
         <label className="fecha-f">Desde<input type="date" value={d} onChange={e => { setD(e.target.value); setPag(1) }} /></label>
+        <button type="button" className="btn btn-sec" onClick={() => verPdf(pdfAccesos).catch(e => setError(e.message))}>Ver PDF</button>
+        <button type="button" className="btn" onClick={() => descargar(pdfAccesos, 'reporte-accesos.pdf').catch(e => setError(e.message))}>Descargar PDF</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="tabla-wrap"><table className="tabla"><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Evento</th><th>Dirección IP</th><th>Navegador</th></tr></thead>
@@ -58,8 +59,8 @@ export default function Seguridad() {
       <div className="stats">
         <Stat t="Ingresos hoy" v={res.ingresosHoy} /><Stat t="Intentos fallidos" v={res.intentosFallidos} tono="rosa" /><Stat t="Bloqueos temporales" v={res.bloqueos} tono="dorado" />
       </div>
-      <Tabs valor={tab} onChange={setTab} tabs={[['log', 'Registro de accesos'], ['pol', 'Políticas de seguridad'], ['aud', 'Auditoría'], ['cfg', 'Configuración']]} />
-      {tab === 'cfg' ? <Configuracion /> : tab === 'aud' ? <AuditoriaPanel /> : tab === 'log' ? <RegistroAccesos /> : (
+      <Tabs valor={tab} onChange={setTab} tabs={[['log', 'Registro de accesos'], ['pol', 'Políticas de seguridad']]} />
+      {tab === 'log' ? <RegistroAccesos /> : (
         <div className="panel angosto">
           <Tit nivel={3}>Políticas vigentes</Tit>
           <ul className="permisos"><li>Verificación (CAPTCHA) generada y validada por el servidor en cada inicio de sesión.</li><li>Máximo 3 intentos fallidos; luego bloqueo temporal de 2 minutos (guardado en la base de datos).</li><li>Contraseñas evaluadas como débil, intermedia o fuerte; no se aceptan débiles y se guardan con bcrypt.</li><li>Enlace de recuperación de contraseña de un solo uso con vencimiento de 30 minutos.</li><li>Registro de usuario, dirección IP real, navegador, fecha y hora en cada ingreso y salida.</li></ul>

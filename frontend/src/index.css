@@ -543,3 +543,25 @@ html { background: #2c3228; }
 .fo-in img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fo-fila { padding-top: 60px; padding-bottom: 70px; }
 @media (max-width: 900px) { .fo-fila .fo-card { flex-basis: 170px; height: 260px; } }
+
+/* Menú móvil: un solo panel (la barra lateral), sin superposiciones */
+.sb-movil, .sb-velo { display: none; }
+@media (max-width: 900px) {
+  .pub .hdr-nav, .pub.abierto .hdr-nav { display: none; }
+  .sb { z-index: 60; overflow-y: auto; }
+  .sb .sb-movil { display: flex; }
+  .sb-velo { display: block; position: fixed; inset: 0; z-index: 55; border: 0; background: rgba(0,0,0,.5); }
+}
+
+/* Celular: en Usuarios cada fila se apila para que las acciones queden visibles. */
+@media (max-width: 600px) {
+  .tabla-usuarios thead { display: none; }
+  .tabla-usuarios, .tabla-usuarios tbody, .tabla-usuarios tr, .tabla-usuarios td { display: block; width: 100%; min-width: 0 !important; }
+  .tabla-usuarios td { overflow-wrap: anywhere; white-space: normal !important; }
+}
+/* El encabezado del reporte va sobre fondo claro: texto oscuro. */
+.reporte .comp-cab h2, .reporte .comp-cab h2 svg { color: #3b2418 !important; -webkit-text-fill-color: #3b2418; text-shadow: none; }
+.reporte .recharts-cartesian-axis-tick-value { fill: #3b2418 !important; }
+
+/* El logo ya está en el menú lateral: en pantallas grandes no se repite arriba. */
+@media (min-width: 901px) { .pub .hdr .hdr-marca { visibility: hidden; } }

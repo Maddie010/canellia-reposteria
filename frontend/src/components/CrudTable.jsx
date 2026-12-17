@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Ic from './Icons.jsx'
 import { Campo, Confirmar, Modal, Tabs, Vacio } from './Ui.jsx'
 import { Medidor } from '../pages/publico/Auth.jsx'
-import { auditar, setT, useT } from '../lib/db.js'
+import { cambiarActivo, crear as crearEnApi, editar, eliminar, restaurar, useT } from '../lib/db.js'
 import { useAuth, useUi } from '../lib/ctx.js'
 import { esEmail, uid } from '../lib/util.js'
 
@@ -30,6 +30,7 @@ function Formulario({ modo, fila, campos, detalle, onGuardar, onClose, titulo })
   const [d, setD] = useState(fila)
   const [err, setErr] = useState({})
   const [msg, setMsg] = useState('')
+  const [enviando, setEnviando] = useState(false)
   const set = (k, v) => setD(x => ({ ...x, [k]: v }))
   const visibles = campos.filter(c => (!c.solo || c.solo === modo) && !(c.ocultar && c.ocultar(d)))
   async function guardar(e) {
@@ -44,7 +45,8 @@ function Formulario({ modo, fila, campos, detalle, onGuardar, onClose, titulo })
     })
     setErr(er)
     if (Object.keys(er).length) return
-    try { await onGuardar(d) } catch (x) { setMsg(x.message || 'No se pudo guardar.') }
+    setEnviando(true)
+    try { await onGuardar(d) } catch (x) { setMsg(x.message || 'No se pudo guardar.'); setEnviando(false) }
   }
   if (modo === 'ver') {
     return (
@@ -55,7 +57,7 @@ function Formulario({ modo, fila, campos, detalle, onGuardar, onClose, titulo })
     )
   }
   return (
-    <Modal titulo={titulo} onClose={onClose} ancho={720} pie={<><button className="btn btn-sec" type="button" onClick={onClose}>Cancelar</button><button className="btn" form="crud-form">Guardar</button></>}>
+    <Modal titulo={titulo} onClose={onClose} ancho={720} pie={<><button className="btn btn-sec" type="button" onClick={onClose}>Cancelar</button><button className="btn" form="crud-form" disabled={enviando}>Guardar</button></>}>
       <form id="crud-form" className="form-cols" onSubmit={guardar} noValidate>
         {visibles.map(c => (
           <div key={c.k} className={c.ancho ? 'ancho-total' : ''}>
@@ -100,12 +102,14 @@ export default function CrudTable({ tabla, titulo, singular = 'registro', column
   const p = Math.min(pag, paginas)
   const pagina = vis.slice((p - 1) * por, p * por)
   const crear = () => ({ id: uid('r'), activo: true, eliminado: false, ...(nuevo ? nuevo() : {}) })
-  const mut = (id, cambio) => setT(tabla, l => l.map(x => (x.id === id ? { ...x, ...cambio } : x)))
+  // Cada operación va a la API; la tabla se recarga con lo que quedó en PostgreSQL.
+  const ejecutar = async (operacion, mensaje) => {
+    try { await operacion(); aviso(mensaje) } catch (e) { aviso(e.message, 'error') }
+  }
   async function guardar(d) {
     const modo = modal.modo
     const fila = antes ? await antes(d, modo) : d
-    if (modo === 'nuevo') { setT(tabla, l => [fila, ...l]); despues?.(fila) } else setT(tabla, l => l.map(x => (x.id === fila.id ? fila : x)))
-    auditar(user?.email, titulo, modo === 'nuevo' ? `Creó ${singular}` : `Editó ${singular}`, fila.id)
+    await (modo === 'nuevo' ? crearEnApi(tabla, fila) : editar(tabla, fila))
     aviso(modo === 'nuevo' ? `${singular} creado` : `${singular} actualizado`)
     setModal(null)
   }
@@ -126,10 +130,10 @@ export default function CrudTable({ tabla, titulo, singular = 'registro', column
               <td className="acc">
                 <button className="icono" title="Ver" aria-label="Ver" onClick={() => setModal({ modo: 'ver', fila: r })}><Ic n="eye" s={16} /></button>
                 {!r.eliminado && <button className="icono" title="Editar" aria-label="Editar" onClick={() => setModal({ modo: 'editar', fila: r })}><Ic n="edit" s={16} /></button>}
-                {!r.eliminado && !sinActivar && !protegido?.(r) && <button className={'switch' + (r.activo === false ? '' : ' on')} title={r.activo === false ? 'Activar' : 'Desactivar'} aria-label="Activar o desactivar" onClick={() => mut(r.id, { activo: r.activo === false })}><i /></button>}
+                {!r.eliminado && !sinActivar && !protegido?.(r) && <button className={'switch' + (r.activo === false ? '' : ' on')} title={r.activo === false ? 'Activar' : 'Desactivar'} aria-label="Activar o desactivar" onClick={() => ejecutar(() => cambiarActivo(tabla, r.id, r.activo === false), `${singular} actualizado`)}><i /></button>}
                 {!r.eliminado && extra?.(r)}
                 {r.eliminado
-                  ? <button className="icono ok" title="Restaurar" aria-label="Restaurar" onClick={() => { mut(r.id, { eliminado: false, activo: true }); auditar(user?.email, titulo, `Restauró ${singular}`, r.id); aviso(`${singular} restaurado`) }}><Ic n="restore" s={16} /></button>
+                  ? <button className="icono ok" title="Restaurar" aria-label="Restaurar" onClick={() => ejecutar(() => restaurar(tabla, r.id), `${singular} restaurado`)}><Ic n="restore" s={16} /></button>
                   : protegido?.(r) || sinEliminar ? null : <button className="icono peligro" title="Eliminar" aria-label="Eliminar" onClick={() => setConf(r)}><Ic n="trash" s={16} /></button>}
               </td>
             </tr>
@@ -142,7 +146,7 @@ export default function CrudTable({ tabla, titulo, singular = 'registro', column
         <div className="paginacion"><button disabled={p === 1} onClick={() => setPag(p - 1)}>Anterior</button><span>{p} / {paginas}</span><button disabled={p === paginas} onClick={() => setPag(p + 1)}>Siguiente</button></div>
       </div>
       {modal && <Formulario key={modal.fila.id + modal.modo} modo={modal.modo} fila={modal.fila} campos={campos} detalle={detalle} onGuardar={guardar} onClose={() => setModal(null)} titulo={`${modal.modo === 'nuevo' ? 'Agregar' : modal.modo === 'editar' ? 'Editar' : 'Detalle de'} ${singular}`} />}
-      {conf && <Confirmar titulo={`Eliminar ${singular}`} texto={`“${columnas[0].txt ? columnas[0].txt(conf) : conf[columnas[0].k]}” pasará a la papelera. No se borra definitivamente: puedes restaurarlo cuando quieras.`} ok="Enviar a la papelera" onOk={() => { mut(conf.id, { eliminado: true }); auditar(user?.email, titulo, `Envió a la papelera ${singular}`, conf.id); aviso(`${singular} enviado a la papelera`) }} onClose={() => setConf(null)} />}
+      {conf && <Confirmar titulo={`Eliminar ${singular}`} texto={`“${columnas[0].txt ? columnas[0].txt(conf) : conf[columnas[0].k]}” pasará a la papelera. No se borra definitivamente: puedes restaurarlo cuando quieras.`} ok="Enviar a la papelera" onOk={() => ejecutar(() => eliminar(tabla, conf.id), `${singular} enviado a la papelera`)} onClose={() => setConf(null)} />}
     </div>
   )
 }

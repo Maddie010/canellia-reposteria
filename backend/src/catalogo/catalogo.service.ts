@@ -8,8 +8,7 @@ const SEL_PROD = 'SELECT p.* FROM productos p';
 const aProducto = (r: any) => ({
   id: r.id, nombre: r.nombre, categoria: r.categoria_id, precio: r.precio, pres: r.pres,
   desc: r.descripcion || '', alergenos: r.alergenos ? String(r.alergenos).split(',').map((x: string) => x.trim()).filter(Boolean) : [],
-  img: r.imagen || '', galeria: r.imagen ? [r.imagen] : [], stock: r.stock, destacado: r.destacado, masVendido: r.mas_vendido,
-  nuevo: r.nuevo, descuento: 0, ventas: r.ventas, activo: r.activo, eliminado: r.eliminado,
+  img: r.imagen || '', galeria: r.imagen ? [r.imagen] : [], activo: r.activo, eliminado: r.eliminado,
 });
 const aCategoria = (r: any) => ({ id: r.id, nombre: r.nombre, icono: r.icono || '🍰', activo: r.activo, eliminado: r.eliminado });
 
@@ -44,6 +43,12 @@ export class CatalogoService {
     return (await this.conPresentaciones([r]))[0];
   }
 
+  async productoPublico(id: string) {
+    const p = await this.producto(id);
+    if (!p.activo || p.eliminado) throw new NotFoundException('El producto no existe.');
+    return p;
+  }
+
   private async validarCategoria(id: string) {
     if (!(await this.db.one('SELECT 1 FROM categorias WHERE id = ? AND eliminado = FALSE', [id])))
       throw new BadRequestException('La categoría seleccionada no existe.');
@@ -60,9 +65,9 @@ export class CatalogoService {
     const id = nuevoId('p');
     await this.db.tx(async c => {
       await c.query(
-        `INSERT INTO productos (id, nombre, categoria_id, precio, descripcion, alergenos, imagen, stock, destacado, mas_vendido, nuevo, ventas, activo, eliminado)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,0,TRUE,FALSE)`,
-        [id, d.nombre.trim(), d.categoria, d.pres[0].p, d.desc || '', (d.alergenos || []).join(', '), d.img || '', d.stock, !!d.destacado, !!d.masVendido, d.nuevo ?? true],
+        `INSERT INTO productos (id, nombre, categoria_id, precio, descripcion, alergenos, imagen, activo, eliminado)
+         VALUES (?,?,?,?,?,?,?,TRUE,FALSE)`,
+        [id, d.nombre.trim(), d.categoria, d.pres[0].p, d.desc || '', (d.alergenos || []).join(', '), d.img || ''],
       );
       for (const p of d.pres)
         await c.query('INSERT INTO producto_presentaciones (producto_id, nombre, precio) VALUES (?,?,?)', [id, p.n.trim(), p.p]);
@@ -76,9 +81,8 @@ export class CatalogoService {
     this.presentaciones(d);
     await this.db.tx(async c => {
       await c.query(
-        `UPDATE productos SET nombre=?, categoria_id=?, precio=?, descripcion=?, alergenos=?, imagen=?, stock=?,
-                destacado=?, mas_vendido=?, nuevo=? WHERE id=?`,
-        [d.nombre.trim(), d.categoria, d.pres[0].p, d.desc || '', (d.alergenos || []).join(', '), d.img || '', d.stock, !!d.destacado, !!d.masVendido, !!d.nuevo, id],
+        `UPDATE productos SET nombre=?, categoria_id=?, precio=?, descripcion=?, alergenos=?, imagen=? WHERE id=?`,
+        [d.nombre.trim(), d.categoria, d.pres[0].p, d.desc || '', (d.alergenos || []).join(', '), d.img || '', id],
       );
       await c.query('DELETE FROM producto_presentaciones WHERE producto_id = ?', [id]);
       for (const p of d.pres)

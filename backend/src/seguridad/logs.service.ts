@@ -5,14 +5,17 @@ import { DbService } from '../db.service';
 export class LogsService {
   constructor(private db: DbService) {}
 
-  async listar(q: { evento?: string; usuario?: string; desde?: string; pagina?: number; limite?: number }) {
+  async listar(q: { evento?: string; usuario?: string; ip?: string; navegador?: string; desde?: string; hasta?: string; pagina?: number; limite?: number }) {
     const limite = Math.min(Math.max(Number(q.limite) || 10, 1), 200);
     const pagina = Math.max(Number(q.pagina) || 1, 1);
     const cond: string[] = [];
     const p: any[] = [];
     if (q.evento) { p.push(q.evento); cond.push('evento = ?'); }
     if (q.usuario) { p.push(`%${q.usuario.toLowerCase()}%`); cond.push('LOWER(usuario_email) LIKE ?'); }
+    if (q.ip) { p.push(`%${q.ip}%`); cond.push('ip ILIKE ?'); }
+    if (q.navegador) { p.push(`%${q.navegador}%`); cond.push('navegador ILIKE ?'); }
     if (q.desde) { p.push(q.desde); cond.push('fecha >= ?'); }
+    if (q.hasta) { p.push(q.hasta); cond.push('fecha < (?::date + 1)'); }
     const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
     const total = await this.db.one<{ n: number }>(`SELECT COUNT(*) AS n FROM accesos_log ${where}`, p);
     const items = await this.db.query(

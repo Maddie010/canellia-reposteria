@@ -12,7 +12,8 @@ export class LogsController {
   @Get()
   @ApiOperation({ summary: 'Log de accesos: usuario, IP, evento (ingreso/salida/...), navegador, fecha y hora' })
   @ApiQuery({ name: 'evento', required: false }) @ApiQuery({ name: 'usuario', required: false })
-  @ApiQuery({ name: 'desde', required: false, description: 'AAAA-MM-DD' })
+  @ApiQuery({ name: 'ip', required: false }) @ApiQuery({ name: 'navegador', required: false })
+  @ApiQuery({ name: 'desde', required: false, description: 'AAAA-MM-DD' }) @ApiQuery({ name: 'hasta', required: false, description: 'AAAA-MM-DD' })
   @ApiQuery({ name: 'pagina', required: false }) @ApiQuery({ name: 'limite', required: false })
   listar(@Query() q: any) { return this.s.listar(q); }
 

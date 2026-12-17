@@ -1,72 +1,104 @@
-import { useState } from 'react'
-import CrudTable from '../../components/CrudTable.jsx'
-import { Modal, Tabs } from '../../components/Ui.jsx'
-import { addLog, getT, setT, useT } from '../../lib/db.js'
+import { useCallback, useEffect, useState } from 'react'
+import Ic from '../../components/Icons.jsx'
+import { Campo, Confirmar, Modal, Tabs, Vacio } from '../../components/Ui.jsx'
+import { api } from '../../lib/api.js'
 import { useAuth, useUi } from '../../lib/ctx.js'
-import { MODULOS, fuerza, hoy, sha, uid } from '../../lib/util.js'
-import Tit from '../../components/Tit.jsx'
+import { Medidor } from '../publico/Auth.jsx'
 
-function Reset({ u }) {
-  const { aviso } = useUi()
-  const [temp, setTemp] = useState(null)
-  async function generar() {
-    const t = 'Cnl#' + Math.random().toString(36).slice(2, 8) + '9A'
-    const hash = await sha(t)
-    setT('usuarios', l => l.map(x => (x.id === u.id ? { ...x, hash } : x)))
-    addLog(u.email, 'contraseña restablecida por administración')
-    setTemp(t); aviso('Contraseña restablecida')
+const VACIO = { nombre: '', email: '', rol: 'cliente', telefono: '', fechaNacimiento: '', password: '' }
+
+function Formulario({ inicial, onClose, onGuardado }) {
+  const nuevo = !inicial.id
+  const [f, setF] = useState(inicial)
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const campo = k => ({ value: f[k] || '', onChange: e => setF(x => ({ ...x, [k]: e.target.value })) })
+
+  async function guardar(e) {
+    e.preventDefault()
+    setEnviando(true)
+    const body = { nombre: f.nombre, email: f.email.trim(), rol: f.rol, telefono: f.telefono || '' }
+    if (f.password) body.password = f.password
+    if (f.rol === 'cliente' && f.fechaNacimiento) body.fechaNacimiento = f.fechaNacimiento
+    try {
+      await api(nuevo ? '/usuarios' : `/usuarios/${f.id}`, { method: nuevo ? 'POST' : 'PUT', body })
+      onGuardado(nuevo)
+    } catch (x) { setError(x.message); setEnviando(false) }
   }
+
   return (
-    <>
-      <button className="btn btn-mini btn-sec" onClick={generar}>Restablecer clave</button>
-      {temp && <Modal titulo="Contraseña temporal" onClose={() => setTemp(null)} ancho={420}><p>Entrega esta contraseña a {u.nombre}. Solo se muestra ahora:</p><p className="clave"><code>{temp}</code></p></Modal>}
-    </>
+    <Modal titulo={nuevo ? 'Agregar usuario' : 'Editar usuario'} onClose={onClose} ancho={720}
+      pie={<><button type="button" className="btn btn-sec" onClick={onClose}>Cancelar</button><button className="btn" form="usuario-form" disabled={enviando}>Guardar</button></>}>
+      <form id="usuario-form" className="form-cols" onSubmit={guardar} noValidate>
+        <div><Campo t="Nombre completo *"><input {...campo('nombre')} /></Campo></div>
+        <div><Campo t="Correo *"><input type="email" {...campo('email')} autoComplete="off" /></Campo></div>
+        <div><Campo t="Rol *"><select {...campo('rol')}><option value="cliente">cliente</option><option value="administrador">administrador</option></select></Campo></div>
+        <div><Campo t={f.rol === 'cliente' ? 'Teléfono *' : 'Teléfono'}><input {...campo('telefono')} /></Campo></div>
+        {f.rol === 'cliente' && <div><Campo t="Fecha de nacimiento *"><input type="date" {...campo('fechaNacimiento')} /></Campo></div>}
+        <div>
+          <Campo t={nuevo ? 'Contraseña *' : 'Nueva contraseña (opcional)'}><input type="password" {...campo('password')} autoComplete="new-password" /></Campo>
+          <Medidor pass={f.password} />
+        </div>
+        {error && <p className="error ancho-total" role="alert">{error}</p>}
+      </form>
+    </Modal>
   )
 }
-function Actividad({ u }) {
-  const logs = useT('logs').filter(l => l.usuario === u.email).slice(0, 8)
-  return <><Tit nivel={4}>Actividad reciente</Tit>{logs.length === 0 ? <p className="muted">Sin actividad registrada.</p> : <ul className="hist">{logs.map(l => <li key={l.id}>{new Date(l.fecha).toLocaleString('es-BO')} · {l.evento} · {l.navegador}</li>)}</ul>}</>
-}
+
 export default function Usuarios() {
   const { user } = useAuth()
-  const [tab, setTab] = useState('usuarios')
+  const { aviso } = useUi()
+  const [lista, setLista] = useState(null)
+  const [error, setError] = useState('')
+  const [q, setQ] = useState('')
+  const [vista, setVista] = useState('activos')
+  const [form, setForm] = useState(null)
+  const [borrar, setBorrar] = useState(null)
+  const cargar = useCallback(() => api('/usuarios').then(l => { setLista(l); setError('') }).catch(e => setError(e.message)), [])
+  useEffect(() => { cargar() }, [cargar])
+
+  async function ejecutar(ruta, opciones, mensaje) {
+    try { await api(ruta, opciones); aviso(mensaje); await cargar() } catch (e) { aviso(e.message, 'error') }
+  }
+
+  if (error) return <p className="error" role="alert">No se pudieron cargar los usuarios: {error}</p>
+  if (!lista) return <p className="muted">Cargando usuarios…</p>
+  const grupos = {
+    activos: lista.filter(u => !u.eliminado && u.activo),
+    inactivos: lista.filter(u => !u.eliminado && !u.activo),
+    papelera: lista.filter(u => u.eliminado),
+  }
+  const vis = grupos[vista].filter(u => `${u.nombre} ${u.email} ${u.rol}`.toLowerCase().includes(q.toLowerCase()))
   return (
-    <>
-      <Tabs valor={tab} onChange={setTab} tabs={[['usuarios', 'Usuarios'], ['permisos', 'Roles y permisos']]} />
-      {tab === 'usuarios' ? (
-        <CrudTable tabla="usuarios" titulo="Usuarios" singular="usuario" protegido={r => r.id === user.id}
-          filtros={[{ k: 'rol', t: 'Rol', opts: ['administrador', 'cliente'] }]}
-          nuevo={() => ({ id: uid('u'), nombre: '', email: '', telefono: '', rol: 'administrador', pass: '', foto: '' })}
-          antes={async (d, modo) => {
-            const { pass, ...resto } = d
-            const email = d.email.trim().toLowerCase()
-            if (getT('usuarios').some(u => u.id !== d.id && u.email === email && !u.eliminado)) throw new Error('Ese correo ya está registrado.')
-            if (modo !== 'nuevo') return { ...resto, email }
-            if (fuerza(pass).pts < 3) throw new Error('La contraseña es débil. Usa 8+ caracteres con mayúsculas, minúsculas, números o símbolos.')
-            let clienteId
-            if (d.rol === 'cliente') {
-              clienteId = uid('c')
-              setT('clientes', c => [{ id: clienteId, nombre: d.nombre, ci: '', telefono: d.telefono, email, direccion: '', observaciones: '', activo: true, eliminado: false, creado: hoy() }, ...c])
-            }
-            return { ...resto, email, hash: await sha(pass), ...(clienteId ? { clienteId } : {}) }
-          }}
-          detalle={u => <Actividad u={u} />} extra={r => <Reset u={r} />}
-          columnas={[{ k: 'nombre', t: 'Nombre' }, { k: 'email', t: 'Correo' }, { k: 'rol', t: 'Rol' }, { k: 'telefono', t: 'Teléfono' }]}
-          campos={[
-            { k: 'nombre', t: 'Nombre completo', req: true }, { k: 'email', t: 'Correo', tipo: 'email', req: true }, { k: 'telefono', t: 'Teléfono' },
-            { k: 'rol', t: 'Rol', tipo: 'select', opts: ['administrador', 'cliente'], req: true, val: (v, d) => (d.id === user.id && v !== 'administrador' ? 'No puedes quitarte tu propio rol de administrador.' : '') },
-            { k: 'pass', t: 'Contraseña inicial', tipo: 'password', req: true, solo: 'nuevo', medidor: true, ayuda: 'Débil, intermedia o fuerte: no se admiten contraseñas débiles.' },
-          ]} />
-      ) : (
-        <div className="panel angosto">
-          <Tit nivel={3}>Qué puede hacer cada rol</Tit>
-          <div className="tabla-wrap"><table className="tabla"><thead><tr><th>Acción</th><th>Administrador</th><th>Cliente</th></tr></thead><tbody>
-            {[['Ver el sitio público', true, true], ['Agregar al carrito, comprar y pedir tortas personalizadas', false, true], ['Mis pedidos, favoritos, reseñas y perfil', false, true], ['Entrar al panel administrativo', true, false], ['Gestionar pedidos, ventas, inventario y reportes', true, false], ['Gestionar usuarios, seguridad y configuración', true, false]].map(([a, ad, cl]) => <tr key={a}><td>{a}</td><td>{ad ? 'Sí' : '—'}</td><td>{cl ? 'Sí' : '—'}</td></tr>)}
-          </tbody></table></div>
-          <Tit nivel={4}>Módulos del administrador</Tit>
-          <ul className="permisos">{MODULOS.map(m => <li key={m.k}>{m.t}</li>)}</ul>
-        </div>
+    <div className="crud">
+      <div className="crud-cab">
+        <label className="crud-bus"><Ic n="search" s={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar usuarios…" aria-label="Buscar" /></label>
+        <button className="btn" onClick={() => setForm(VACIO)}><Ic n="plus" s={16} /> Agregar</button>
+      </div>
+      <Tabs valor={vista} onChange={setVista} tabs={[['activos', `Activos (${grupos.activos.length})`], ['inactivos', `Inactivos (${grupos.inactivos.length})`], ['papelera', `Papelera (${grupos.papelera.length})`]]} />
+      {vis.length === 0 ? <Vacio texto="No hay usuarios en esta lista." /> : (
+        <div className="tabla-wrap"><table className="tabla tabla-usuarios">
+          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th className="acc">Acciones</th></tr></thead>
+          <tbody>{vis.map(u => (
+            <tr key={u.id}>
+              <td data-t="Nombre">{u.nombre}</td><td data-t="Correo">{u.email}</td><td data-t="Rol">{u.rol}</td>
+              <td className="acc">
+                {u.eliminado
+                  ? <button className="icono ok" title="Restaurar" aria-label="Restaurar" onClick={() => ejecutar(`/usuarios/${u.id}/restaurar`, { method: 'POST' }, 'Usuario restaurado')}><Ic n="restore" s={16} /></button>
+                  : <>
+                    <button className="icono" title="Editar" aria-label="Editar" onClick={() => setForm({ ...VACIO, ...u })}><Ic n="edit" s={16} /></button>
+                    {u.id !== user.id && <>
+                      <button className={'switch' + (u.activo ? ' on' : '')} aria-label={u.activo ? 'Desactivar' : 'Activar'} onClick={() => ejecutar(`/usuarios/${u.id}/activo`, { method: 'PATCH', body: { activo: !u.activo } }, 'Estado actualizado')}><i /></button>
+                      <button className="icono peligro" title="Eliminar" aria-label="Eliminar" onClick={() => setBorrar(u)}><Ic n="trash" s={16} /></button>
+                    </>}
+                  </>}
+              </td>
+            </tr>
+          ))}</tbody>
+        </table></div>
       )}
-    </>
+      {form && <Formulario inicial={form} onClose={() => setForm(null)} onGuardado={nuevo => { setForm(null); aviso(nuevo ? 'Usuario creado' : 'Usuario actualizado'); cargar() }} />}
+      {borrar && <Confirmar titulo="Eliminar usuario" texto={`“${borrar.nombre}” pasará a la papelera y podrás restaurarlo.`} ok="Enviar a la papelera" onOk={() => ejecutar(`/usuarios/${borrar.id}`, { method: 'DELETE' }, 'Usuario enviado a la papelera')} onClose={() => setBorrar(null)} />}
+    </div>
   )
 }

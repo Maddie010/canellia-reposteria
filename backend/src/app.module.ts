@@ -10,10 +10,10 @@ import { ProductosController, CategoriasController } from './catalogo/catalogo.c
 import { CatalogoService } from './catalogo/catalogo.service';
 import { LogsController } from './seguridad/logs.controller';
 import { LogsService } from './seguridad/logs.service';
-import { ReportesController } from './reportes/reportes.controller';
+import { ReportesController, DashboardController } from './reportes/reportes.controller';
 import { ReportesService } from './reportes/reportes.service';
-import { AgenteController } from './agente/agente.controller';
-import { AgenteService } from './agente/agente.service';
+
+import { UsuariosController, AdminInicial } from './usuarios';
 
 @Module({
   imports: [
@@ -25,7 +25,7 @@ import { AgenteService } from './agente/agente.service';
       }),
     }),
   ],
-  controllers: [HealthController, AuthController, ProductosController, CategoriasController, LogsController, ReportesController, AgenteController],
-  providers: [DbService, AuthService, CaptchaService, MailService, CatalogoService, LogsService, ReportesService, AgenteService],
+  controllers: [HealthController, AuthController, ProductosController, CategoriasController, LogsController, ReportesController, DashboardController, UsuariosController],
+  providers: [DbService, AuthService, CaptchaService, MailService, CatalogoService, LogsService, ReportesService, AdminInicial],
 })
 export class AppModule {}

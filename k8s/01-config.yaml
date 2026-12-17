@@ -10,21 +10,17 @@ data:
   DB_USER: postgres
   DB_NAME: canellia
   TZ: America/La_Paz
+  NODE_ENV: production
+  DB_SSL: "false"
+  JWT_EXPIRA: 8h
+  RECUPERACION_MINUTOS: "30"
+  # Gmail: SMTP_HOST smtp.gmail.com y SMTP_USER tu correo (la contraseña de aplicación va en el Secret)
+  SMTP_HOST: ""
+  SMTP_PORT: "587"
+  SMTP_USER: ""
+  SMTP_FROM: ""
   MAX_INTENTOS: "3"
   BLOQUEO_MINUTOS: "2"
   # Cambia por la URL real con la que abres el frontend (NodePort/Ingress)
   FRONTEND_URL: "http://localhost:30080"
   BREVO_SENDER_EMAIL: ""             # tu correo verificado en Brevo (para enviar la recuperación de contraseña)
----
-# En producción NO subas secretos reales al repositorio: crea este Secret con kubectl o un gestor de secretos.
-apiVersion: v1
-kind: Secret
-metadata:
-  name: canellia-secret
-  namespace: canellia
-type: Opaque
-stringData:
-  DB_PASSWORD: canellia          # también es la contraseña del usuario postgres del contenedor de la base
-  JWT_SECRET: cambia-este-secreto-largo-y-aleatorio
-  ANTHROPIC_API_KEY: ""
-  BREVO_API_KEY: ""                  # clave API de Brevo (vacía = el enlace sale en los logs del backend)

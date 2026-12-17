@@ -34,6 +34,17 @@ export async function api(ruta, { method = 'GET', body, blob = false } = {}) {
   return res.status === 204 ? null : res.json()
 }
 
+// Abre el PDF en otra pestaña sin descargarlo. La pestaña se crea antes de pedir el archivo para evitar el bloqueo de ventanas.
+export async function verPdf(ruta) {
+  const w = window.open('', '_blank')
+  try {
+    const url = URL.createObjectURL(await api(ruta, { blob: true }))
+    // Si el navegador bloqueó la pestaña, se descarga en vez de abandonar la aplicación.
+    if (w) w.location = url
+    else Object.assign(document.createElement('a'), { href: url, download: 'reporte.pdf' }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (e) { w?.close(); throw e }
+}
 export async function descargar(ruta, nombre) {
   const b = await api(ruta, { blob: true })
   const url = URL.createObjectURL(b)
